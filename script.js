@@ -34,8 +34,6 @@
   const inkButtons = document.querySelectorAll("[data-ink]");
   const customInkInput = document.getElementById("customInkInput");
   const customSwatchLabel = customInkInput.closest(".swatch-custom");
-  const grainToggleBtn = document.getElementById("grainToggleBtn");
-  const opticalToggleBtn = document.getElementById("opticalToggleBtn");
   const invertToggleBtn = document.getElementById("invertToggleBtn");
 
   const speedSlider = document.getElementById("speedSlider");
@@ -95,8 +93,6 @@
     fitMode: "contain",
     inkPreset: "auto",
     customInkHex: customInkInput.value,
-    paperGrain: true,
-    opticalColor: true,
     invertTone: false,
     speed: Number(speedSlider.value),
     baseDotSize: Number(sizeSlider.value),
@@ -119,7 +115,6 @@
     recordStream: null,
     recordChunks: [],
     recordFinishTimer: null,
-    paperPatterns: {},
   };
 
   function applyTheme(theme) {
@@ -166,66 +161,19 @@
     return preset[state.paper];
   }
 
-  function getPaperPattern(ctx) {
-    const key = state.paper;
-    if (state.paperPatterns[key]) return state.paperPatterns[key];
-
-    const tile = document.createElement("canvas");
-    tile.width = 160;
-    tile.height = 160;
-    const tCtx = tile.getContext("2d");
-    const imgData = tCtx.createImageData(160, 160);
-    const buf = imgData.data;
-    const isDark = key === "dark";
-
-    for (let i = 0; i < buf.length; i += 4) {
-      const grain = (Math.random() - 0.5) * 18;
-      if (grain > 0) {
-        buf[i] = isDark ? 255 : 245;
-        buf[i + 1] = isDark ? 255 : 240;
-        buf[i + 2] = isDark ? 255 : 230;
-        buf[i + 3] = Math.round(grain * (isDark ? 0.55 : 0.7));
-      } else {
-        buf[i] = isDark ? 0 : 120;
-        buf[i + 1] = isDark ? 0 : 112;
-        buf[i + 2] = isDark ? 0 : 98;
-        buf[i + 3] = Math.round(-grain * (isDark ? 0.7 : 0.45));
-      }
-    }
-    tCtx.putImageData(imgData, 0, 0);
-
-    // Subtle organic cotton fiber streaks
-    tCtx.strokeStyle = isDark ? "rgba(255,255,255,0.02)" : "rgba(95,84,68,0.025)";
-    tCtx.lineWidth = 1;
-    for (let k = 0; k < 28; k++) {
-      const sx = Math.random() * 160;
-      const sy = Math.random() * 160;
-      const ang = Math.random() * Math.PI * 2;
-      const len = 8 + Math.random() * 18;
-      tCtx.beginPath();
-      tCtx.moveTo(sx, sy);
-      tCtx.lineTo(sx + Math.cos(ang) * len, sy + Math.sin(ang) * len);
-      tCtx.stroke();
-    }
-
-    const pattern = ctx.createPattern(tile, "repeat");
-    state.paperPatterns[key] = pattern;
-    return pattern;
-  }
-
   function syncModeUI() {
     const isColor = state.style === "color";
     controlRail.classList.toggle("mode-color", isColor);
     controlRail.classList.toggle("mode-mono", !isColor);
 
     if (isColor) {
-      styleHint.textContent = "Adaptive quadtree pointillism with optical color mix";
+      styleHint.textContent = "Hex-packed pointillism with crisp contour accents";
     } else if (state.style === "sketch") {
       styleHint.textContent = "Pure contour & feature lines — clean empty backdrop";
     } else if (state.paper === "dark" && !state.invertTone) {
-      styleHint.textContent = "Chalk mode: lights become dots (try Invert or Sketch for portraits)";
+      styleHint.textContent = "Chalk mode: bright tones become dots (try Invert or Sketch)";
     } else {
-      styleHint.textContent = "Organic Poisson-disc halftone shading with crisp contours";
+      styleHint.textContent = "Halftone stipple shading with crisp contour lines";
     }
   }
 
@@ -342,13 +290,6 @@
     artCtx.setTransform(1, 0, 0, 1, 0, 0);
     artCtx.fillStyle = getPaperColor();
     artCtx.fillRect(0, 0, artCanvas.width, artCanvas.height);
-    if (state.paperGrain) {
-      const pattern = getPaperPattern(artCtx);
-      if (pattern) {
-        artCtx.fillStyle = pattern;
-        artCtx.fillRect(0, 0, artCanvas.width, artCanvas.height);
-      }
-    }
     artCtx.restore();
     clearPenTip();
   }
@@ -455,15 +396,62 @@
   function buildOuterBackgroundMask(data, width, height, rawEdge) {
     const total = width * height;
     const outerBg = new Uint8Array(total);
+
+    // Sample perimeter pixels to check whether a uniform studio/wallpaper backdrop actually exists
+    const borderSamples = [];
+    const step = Math.max(2, Math.floor(Math.min(width, height) / 90));
+    for (let x = 0; x < width; x += step) {
+      borderSamples.push(x, (height - 1) * width + x);
+    }
+    for (let y = step; y < height - step; y += step) {
+      borderSamples.push(y * width, y * width + (width - 1));
+    }
+
+    // Check against the 4 corners; only treat as outer backdrop if >= 58% of perimeter shares one color
+    const corners = [
+      0,
+      width - 1,
+      (height - 1) * width,
+      (height - 1) * width + (width - 1),
+    ];
+
+    let bestMatchCount = 0;
+    let bgR = 0, bgG = 0, bgB = 0;
+    for (let c = 0; c < corners.length; c++) {
+      const cp = corners[c] * 4;
+      const cr = data[cp];
+      const cg = data[cp + 1];
+      const cb = data[cp + 2];
+      let matches = 0;
+      for (let i = 0; i < borderSamples.length; i++) {
+        const bp = borderSamples[i] * 4;
+        if (data[bp + 3] < 24) continue;
+        if (Math.abs(data[bp] - cr) + Math.abs(data[bp + 1] - cg) + Math.abs(data[bp + 2] - cb) <= 42) {
+          matches++;
+        }
+      }
+      if (matches > bestMatchCount) {
+        bestMatchCount = matches;
+        bgR = cr;
+        bgG = cg;
+        bgB = cb;
+      }
+    }
+
+    if (bestMatchCount < borderSamples.length * 0.58) {
+      return outerBg;
+    }
+
     const visited = new Uint8Array(total);
     const queue = new Int32Array(total);
     let head = 0;
     let tail = 0;
 
-    // Seed from perimeter pixels that sit on calm, low-edge areas
     function trySeed(x, y) {
       const idx = y * width + x;
       if (visited[idx] || data[idx * 4 + 3] < 24 || rawEdge[idx] > 0.08) return;
+      const p = idx * 4;
+      if (Math.abs(data[p] - bgR) + Math.abs(data[p + 1] - bgG) + Math.abs(data[p + 2] - bgB) > 42) return;
       visited[idx] = 1;
       outerBg[idx] = 1;
       queue[tail++] = idx;
@@ -479,7 +467,7 @@
     }
 
     // Flood-fill inward across uniform backdrop; stop cleanly at subject contours
-    const maxColorStep = 26;
+    const maxColorStep = 24;
     while (head < tail) {
       const idx = queue[head++];
       const x = idx % width;
@@ -507,6 +495,7 @@
         const dg = Math.abs(data[np + 1] - g0);
         const db = Math.abs(data[np + 2] - b0);
         if (dr + dg + db > maxColorStep) continue;
+        if (Math.abs(data[np] - bgR) + Math.abs(data[np + 1] - bgG) + Math.abs(data[np + 2] - bgB) > 54) continue;
 
         outerBg[nIdx] = 1;
         queue[tail++] = nIdx;
@@ -547,13 +536,12 @@
       luma[i] = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
     }
 
-    // Multi-scale integral blurs: r=2 denoise, r=7 DoG sketch, r=24 local clarity/tone shaping
+    // Integral-image blurs: r=2 denoises JPEG/camera grain; r=7 extracts local sketch features
     const satL = buildIntegralImage(luma, width, height);
     const blurSmall = boxMeanFromSAT(satL, width, height, 2);
     const blurSketch = boxMeanFromSAT(satL, width, height, 7);
-    const blurTone = boxMeanFromSAT(satL, width, height, 24);
 
-    // Color-aware + luminance Sobel so chromatic boundaries (red/skin/blue) stay sharp
+    // Color-aware + luminance Sobel so chromatic boundaries stay crisp without breaking lines
     let maxGrad = 0.0001;
     for (let y = 1; y < height - 1; y++) {
       const row = y * width;
@@ -584,28 +572,26 @@
     }
 
     const clarity = state.clarity / 100;
-    const edgeNorm = Math.max(0.26, maxGrad * 0.35);
+    const edgeNorm = Math.max(0.28, maxGrad * 0.36);
 
     for (let i = 0; i < totalPixels; i++) {
-      // Adaptive clarity + S-curve tone shaping brings out eyes, skin depth, and highlights
-      const localBoost = (luma[i] - blurTone[i]) * (clarity * 0.72);
-      let t = Math.min(1, Math.max(0, luma[i] + localBoost));
+      // Smooth S-curve contrast without halo artifacts
+      const t = luma[i];
       const sCurve = t * t * (3 - 2 * t);
-      t = t + (sCurve - t) * (clarity * 0.45);
-      toneLuma[i] = t;
+      toneLuma[i] = t + (sCurve - t) * (clarity * 0.6);
 
       const mag = rawEdge[i];
-      const edge = mag > 0.052 ? Math.min(1, (mag - 0.052) / edgeNorm) : 0;
+      const edge = mag > 0.055 ? Math.min(1, (mag - 0.055) / edgeNorm) : 0;
       edgeMap[i] = edge;
 
       const diff = blurSketch[i] - blurSmall[i];
-      const darkFeature = diff > 0.017 ? Math.min(1, (diff - 0.017) * 9.2) : 0;
-      const brightFeature = -diff > 0.021 ? Math.min(1, (-diff - 0.021) * 8.2) : 0;
+      const darkFeature = diff > 0.018 ? Math.min(1, (diff - 0.018) * 9.0) : 0;
+      const brightFeature = -diff > 0.022 ? Math.min(1, (-diff - 0.022) * 8.0) : 0;
       const sketch = Math.max(darkFeature, brightFeature);
       sketchMap[i] = sketch;
 
       const combined = Math.max(sketch, edge * 0.9);
-      detailMap[i] = Math.min(1, combined * (0.82 + clarity * 0.48));
+      detailMap[i] = Math.min(1, combined * (0.85 + clarity * 0.35));
     }
 
     const outerBg = buildOuterBackgroundMask(data, width, height, rawEdge);
@@ -726,7 +712,7 @@
         const d = detailMap[idx];
         if (d < minDetail) continue;
 
-        const bucket = d >= 0.42 ? primary : secondary;
+        const bucket = d >= 0.44 ? primary : secondary;
         bucket.push({ x, y, idx, d });
       }
     }
@@ -766,240 +752,58 @@
     );
   }
 
-  // Organic Variable-Radius Poisson-Disc Sampler (eliminates hex/square grid rows)
-  function sampleOrganicPoissonDots(width, height, options) {
-    const { minSpacing, maxSpacing, maxDots, attemptsLimit, evaluateCandidate } = options;
-    const cellSize = Math.max(2.2, maxSpacing * 0.72);
-    const cols = Math.max(1, Math.ceil(width / cellSize));
-    const rows = Math.max(1, Math.ceil(height / cellSize));
-    const grid = new Array(cols * rows);
-    const dots = [];
-
-    let attempts = 0;
-    while (dots.length < maxDots && attempts < attemptsLimit) {
-      attempts++;
-      const x = Math.random() * (width - 1);
-      const y = Math.random() * (height - 1);
-      const idx = (y | 0) * width + (x | 0);
-
-      const cand = evaluateCandidate(idx, x, y);
-      if (!cand) continue;
-
-      const localDist = Math.max(minSpacing, Math.min(maxSpacing, cand.spacing));
-      const cx = Math.min(cols - 1, (x / cellSize) | 0);
-      const cy = Math.min(rows - 1, (y / cellSize) | 0);
-
-      let tooClose = false;
-      const minY = Math.max(0, cy - 1);
-      const maxY = Math.min(rows - 1, cy + 1);
-      const minX = Math.max(0, cx - 1);
-      const maxX = Math.min(cols - 1, cx + 1);
-
-      for (let yy = minY; yy <= maxY && !tooClose; yy++) {
-        const rowOff = yy * cols;
-        for (let xx = minX; xx <= maxX; xx++) {
-          const list = grid[rowOff + xx];
-          if (!list) continue;
-          for (let k = 0; k < list.length; k++) {
-            const other = list[k];
-            const minReq = (localDist + other.dist) * 0.5;
-            const dx = x - other.x;
-            const dy = y - other.y;
-            if (dx * dx + dy * dy < minReq * minReq) {
-              tooClose = true;
-              break;
-            }
-          }
-          if (tooClose) break;
-        }
-      }
-
-      if (tooClose) continue;
-
-      const cellIdx = cy * cols + cx;
-      if (!grid[cellIdx]) grid[cellIdx] = [{ x, y, dist: localDist }];
-      else grid[cellIdx].push({ x, y, dist: localDist });
-
-      dots.push({
-        x,
-        y,
-        r: cand.r,
-        c: cand.c,
-      });
-    }
-
-    return dots;
-  }
-
-  function clampByte(v) {
-    return v < 0 ? 0 : v > 255 ? 255 : v | 0;
-  }
-
-  function formatOpticalPigment(r, g, b, shift, alpha) {
-    if (shift === 0) return `rgba(${r},${g},${b},${alpha})`;
-    // Warm-cool Seurat split: positive shifts warm/bright, negative shifts cool/deep
-    const nr = clampByte(r + shift * 1.15);
-    const ng = clampByte(g + shift * 0.45);
-    const nb = clampByte(b - shift * 0.95);
-    return `rgba(${nr},${ng},${nb},${alpha})`;
-  }
-
   function buildColorDots(width, height, analysis) {
     const { data, detailMap, outerBg } = analysis;
     const { dotBase, densitySpacing } = getCanvasScaleMetrics(width, height);
     const isDarkPaper = state.paper === "dark";
-    const clarity = state.clarity / 100;
 
-    // Adaptive Quadtree Importance Decomposition:
-    // Large painterly dots in smooth regions; micro dots tightly packed in faces, eyes & edges
-    const minQuad = Math.max(2.1, dotBase * 0.62 * densitySpacing);
-    const maxQuad = Math.max(minQuad * 4, dotBase * 4.4 * densitySpacing);
-    const spanThreshold = 50 - clarity * 18;
-    const detailThreshold = 0.25 - clarity * 0.08;
+    // Layer 1: Clean hexagonal-jittered grid (true pixel RGB circles, sharp & faithful)
+    const step = Math.max(3.4, dotBase * 1.15 * densitySpacing);
+    const rowStep = step * 0.866;
+    const basePass = [];
 
-    const stack = [];
-    for (let y = 0; y < height; y += maxQuad) {
-      for (let x = 0; x < width; x += maxQuad) {
-        stack.push(x, y, maxQuad);
-      }
-    }
+    let rowIndex = 0;
+    for (let gy = step * 0.5; gy < height; gy += rowStep) {
+      const xOffset = rowIndex % 2 === 1 ? step * 0.5 : 0;
+      rowIndex++;
+      for (let gx = step * 0.5 + xOffset; gx < width; gx += step) {
+        const x = Math.min(width - 1, Math.max(0, gx + (Math.random() - 0.5) * step * 0.34));
+        const y = Math.min(height - 1, Math.max(0, gy + (Math.random() - 0.5) * step * 0.34));
+        const idx = (y | 0) * width + (x | 0);
+        const p = idx * 4;
+        if (data[p + 3] < 24) continue;
 
-    const baseDots = [];
-    const fineDots = [];
-
-    while (stack.length > 0) {
-      const size = stack.pop();
-      const qy = stack.pop();
-      const qx = stack.pop();
-
-      const x0 = Math.max(0, qx | 0);
-      const y0 = Math.max(0, qy | 0);
-      const x1 = Math.min(width - 1, (qx + size - 1) | 0);
-      const y1 = Math.min(height - 1, (qy + size - 1) | 0);
-      const xm = Math.min(width - 1, ((x0 + x1) >> 1));
-      const ym = Math.min(height - 1, ((y0 + y1) >> 1));
-
-      const sampleCoords =
-        size > minQuad * 2
-          ? [
-              [x0, y0], [x1, y0], [x0, y1], [x1, y1],
-              [xm, ym], [xm, y0], [xm, y1], [x0, ym], [x1, ym],
-            ]
-          : [
-              [x0, y0], [x1, y0], [x0, y1], [x1, y1], [xm, ym],
-            ];
-
-      let rMin = 255, rMax = 0;
-      let gMin = 255, gMax = 0;
-      let bMin = 255, bMax = 0;
-      let maxDet = 0;
-      let visibleCount = 0;
-
-      for (let i = 0; i < sampleCoords.length; i++) {
-        const sIdx = sampleCoords[i][1] * width + sampleCoords[i][0];
-        const sp = sIdx * 4;
-        if (data[sp + 3] < 24) continue;
-        visibleCount++;
-        const sr = data[sp];
-        const sg = data[sp + 1];
-        const sb = data[sp + 2];
-        if (sr < rMin) rMin = sr;
-        if (sr > rMax) rMax = sr;
-        if (sg < gMin) gMin = sg;
-        if (sg > gMax) gMax = sg;
-        if (sb < bMin) bMin = sb;
-        if (sb > bMax) bMax = sb;
-        if (detailMap[sIdx] > maxDet) maxDet = detailMap[sIdx];
-      }
-
-      if (visibleCount === 0) continue;
-
-      const colorSpan = (rMax - rMin) + (gMax - gMin) + (bMax - bMin);
-      const shouldSplit =
-        size > minQuad * 1.15 &&
-        (colorSpan > spanThreshold || maxDet > detailThreshold);
-
-      if (shouldSplit) {
-        const half = size * 0.5;
-        stack.push(qx, qy, half);
-        stack.push(qx + half, qy, half);
-        stack.push(qx, qy + half, half);
-        stack.push(qx + half, qy + half, half);
-        continue;
-      }
-
-      const cx = Math.min(width - 1, Math.max(0, qx + size * (0.35 + Math.random() * 0.3)));
-      const cy = Math.min(height - 1, Math.max(0, qy + size * (0.35 + Math.random() * 0.3)));
-      const cIdx = (cy | 0) * width + (cx | 0);
-      const cp = cIdx * 4;
-      if (data[cp + 3] < 24) continue;
-
-      if (outerBg[cIdx] && detailMap[cIdx] < 0.12) {
-        const paperMatch = isDarkPaper
-          ? data[cp] < 36 && data[cp + 1] < 36 && data[cp + 2] < 40
-          : data[cp] > 234 && data[cp + 1] > 232 && data[cp + 2] > 226;
-        if (paperMatch) continue;
-      }
-
-      const rVal = data[cp];
-      const gVal = data[cp + 1];
-      const bVal = data[cp + 2];
-      const rad = Math.max(0.95, size * (0.55 + Math.random() * 0.09));
-      const isFine = size <= minQuad * 1.45;
-
-      if (state.opticalColor && !isFine) {
-        // Seurat optical shimmer: split broad pigment into subtle warm/cool micro-dots
-        if (size > minQuad * 2.5) {
-          const subR = rad * 0.66;
-          const off = rad * 0.36;
-          baseDots.push({
-            x: cx - off,
-            y: cy - off * 0.5,
-            r: subR,
-            c: formatOpticalPigment(rVal, gVal, bVal, 15, 0.88),
-          });
-          baseDots.push({
-            x: cx + off,
-            y: cy + off * 0.5,
-            r: subR,
-            c: formatOpticalPigment(rVal, gVal, bVal, -15, 0.88),
-          });
-        } else {
-          const shift = Math.random() < 0.5 ? 12 : -12;
-          baseDots.push({
-            x: cx,
-            y: cy,
-            r: rad,
-            c: formatOpticalPigment(rVal, gVal, bVal, shift, 0.9),
-          });
+        if (outerBg[idx] && detailMap[idx] < 0.12) {
+          const paperMatch = isDarkPaper
+            ? data[p] < 36 && data[p + 1] < 36 && data[p + 2] < 40
+            : data[p] > 234 && data[p + 1] > 232 && data[p + 2] > 226;
+          if (paperMatch) continue;
         }
-      } else {
-        const target = isFine ? fineDots : baseDots;
-        target.push({
-          x: cx,
-          y: cy,
-          r: rad,
-          c: `rgba(${rVal},${gVal},${bVal},${isFine ? 0.96 : 0.93})`,
+
+        const r = Math.max(1.15, step * (0.5 + Math.random() * 0.08));
+        basePass.push({
+          x,
+          y,
+          r,
+          c: `rgba(${data[p]},${data[p + 1]},${data[p + 2]},0.94)`,
         });
       }
     }
+    const chainedBase = chainDotsIntoPaths(basePass, width, height, Math.max(14, step * 2.2));
 
-    const chainedBase = chainDotsIntoPaths(baseDots, width, height, Math.max(16, minQuad * 3));
-    const chainedFine = chainDotsIntoPaths(fineDots, width, height, Math.max(12, minQuad * 2.5));
-
-    // Final crisp contour pass along eyes, eyelashes, lips, and edges
+    // Layer 2: Crisp small detail dots along eyes, lips, and contours
     const detailPass = sampleDetailDots(width, height, analysis, {
-      spacing: Math.max(1.7, dotBase * 0.48 * densitySpacing),
+      spacing: Math.max(1.8, dotBase * 0.5 * densitySpacing),
       minDetail: 0.22,
       skipOuterBg: true,
-      radiusFn: (d) => Math.max(0.8, dotBase * (0.16 + d * 0.13)),
+      radiusFn: (d) => Math.max(0.85, dotBase * (0.18 + d * 0.14)),
       colorFn: (_d, idx) => {
         const p = idx * 4;
         return `rgb(${data[p]},${data[p + 1]},${data[p + 2]})`;
       },
     });
 
-    return chainedBase.concat(chainedFine, detailPass);
+    return chainedBase.concat(detailPass);
   }
 
   function buildSketchDots(width, height, analysis) {
@@ -1009,44 +813,48 @@
     const mapBright = state.invertTone ? !isDarkPaper : isDarkPaper;
     const inkRGB = getInkRGB();
 
-    // Layer 1: High-precision contour & feature lines traced smoothly
+    // Layer 1: Pure artist contour & feature dots traced along connected curves
     const featureDots = sampleDetailDots(width, height, analysis, {
-      spacing: Math.max(1.7, dotBase * 0.52 * densitySpacing),
-      minDetail: 0.19,
+      spacing: Math.max(1.8, dotBase * 0.56 * densitySpacing),
+      minDetail: 0.2,
       skipOuterBg: true,
-      radiusFn: (d) => Math.max(0.75, Math.min(2.1, dotBase * (0.14 + d * 0.19))),
-      colorFn: (d) => `rgba(${inkRGB},${(0.66 + d * 0.34).toFixed(2)})`,
+      radiusFn: (d) => Math.max(0.8, Math.min(2.15, dotBase * (0.15 + d * 0.2))),
+      colorFn: (d) => `rgba(${inkRGB},${(0.65 + d * 0.35).toFixed(2)})`,
     });
 
-    // Layer 2: Organic Poisson-disc form shading ONLY inside the subject (zero grid, zero background snow)
-    const minSp = Math.max(2.1, dotBase * 0.72 * densitySpacing);
-    const maxSp = minSp * 2.6;
-    const area = width * height;
-    const maxFormDots = Math.min(24000, Math.round((area / (minSp * minSp)) * 0.28));
+    // Layer 2: Subtle interior form accents inside the subject
+    const step = Math.max(3.6, dotBase * 1.12 * densitySpacing);
+    const rowStep = step * 0.866;
+    const formDots = [];
 
-    const formDots = sampleOrganicPoissonDots(width, height, {
-      minSpacing: minSp,
-      maxSpacing: maxSp,
-      maxDots: maxFormDots,
-      attemptsLimit: Math.min(180000, maxFormDots * 7),
-      evaluateCandidate: (idx) => {
-        if (data[idx * 4 + 3] < 24 || outerBg[idx]) return null;
+    let rowIndex = 0;
+    for (let gy = step * 0.5; gy < height; gy += rowStep) {
+      const xOffset = rowIndex % 2 === 1 ? step * 0.5 : 0;
+      rowIndex++;
+      for (let gx = step * 0.5 + xOffset; gx < width; gx += step) {
+        const x = Math.min(width - 1, Math.max(0, gx + (Math.random() - 0.5) * step * 0.42));
+        const y = Math.min(height - 1, Math.max(0, gy + (Math.random() - 0.5) * step * 0.42));
+        const idx = (y | 0) * width + (x | 0);
+        if (data[idx * 4 + 3] < 24 || outerBg[idx]) continue;
 
         const tone = mapBright ? luma[idx] : 1 - luma[idx];
         const nearDetail = detailMap[idx] > 0.1;
-        if (tone < 0.62 && !(nearDetail && tone > 0.38)) return null;
+        if (tone < 0.66 && !(nearDetail && tone > 0.42)) continue;
 
-        const strength = Math.pow(tone, 1.45);
-        if (Math.random() > 0.25 + strength * 0.75) return null;
+        const strength = Math.pow(tone, 1.5);
+        if (Math.random() > 0.25 + strength * 0.7) continue;
 
-        const spacing = maxSp - strength * (maxSp - minSp);
-        const r = Math.max(0.7, Math.min(1.85, dotBase * (0.11 + strength * 0.18)));
-        const alpha = (0.72 + strength * 0.24).toFixed(2);
-        return { spacing, r, c: `rgba(${inkRGB},${alpha})` };
-      },
-    });
+        const r = Math.max(0.75, Math.min(1.9, dotBase * (0.12 + strength * 0.18)));
+        formDots.push({
+          x,
+          y,
+          r,
+          c: `rgba(${inkRGB},0.84)`,
+        });
+      }
+    }
+    const chainedForm = chainDotsIntoPaths(formDots, width, height, Math.max(14, step * 2.2));
 
-    const chainedForm = chainDotsIntoPaths(formDots, width, height, Math.max(14, minSp * 3));
     return featureDots.concat(chainedForm);
   }
 
@@ -1057,44 +865,48 @@
     const mapBright = state.invertTone ? !isDarkPaper : isDarkPaper;
     const inkRGB = getInkRGB();
 
-    // Layer 1: Crisp detail dots so facial features, eyes, and outlines never blur
+    // Layer 1: Crisp detail dots traced along facial features and outlines
     const detailDots = sampleDetailDots(width, height, analysis, {
-      spacing: Math.max(1.8, dotBase * 0.54 * densitySpacing),
-      minDetail: 0.22,
+      spacing: Math.max(1.8, dotBase * 0.56 * densitySpacing),
+      minDetail: 0.24,
       skipOuterBg: true,
-      radiusFn: (d) => Math.max(0.75, Math.min(2.05, dotBase * (0.14 + d * 0.18))),
+      radiusFn: (d) => Math.max(0.8, Math.min(2.1, dotBase * (0.15 + d * 0.18))),
       colorFn: (d) => `rgba(${inkRGB},${(0.7 + d * 0.3).toFixed(2)})`,
     });
 
-    // Layer 2: Organic variable-radius Poisson-disc tonal stippling (zero grid artifacts!)
-    const minSp = Math.max(1.9, dotBase * 0.65 * densitySpacing);
-    const maxSp = minSp * 3.2;
-    const area = width * height;
-    const maxToneDots = Math.min(34000, Math.round((area / (minSp * minSp)) * 0.38));
+    // Layer 2: Clean hexagonal halftone stipple grid (smooth full-tone coverage without holes)
+    const step = Math.max(3.2, dotBase * 1.02 * densitySpacing);
+    const rowStep = step * 0.866;
+    const toneDots = [];
 
-    const toneDots = sampleOrganicPoissonDots(width, height, {
-      minSpacing: minSp,
-      maxSpacing: maxSp,
-      maxDots: maxToneDots,
-      attemptsLimit: Math.min(220000, maxToneDots * 7),
-      evaluateCandidate: (idx) => {
-        if (data[idx * 4 + 3] < 24) return null;
-        if (outerBg[idx] && detailMap[idx] < 0.14) return null;
+    let rowIndex = 0;
+    for (let gy = step * 0.5; gy < height; gy += rowStep) {
+      const xOffset = rowIndex % 2 === 1 ? step * 0.5 : 0;
+      rowIndex++;
+      for (let gx = step * 0.5 + xOffset; gx < width; gx += step) {
+        const x = Math.min(width - 1, Math.max(0, gx + (Math.random() - 0.5) * step * 0.38));
+        const y = Math.min(height - 1, Math.max(0, gy + (Math.random() - 0.5) * step * 0.38));
+        const idx = (y | 0) * width + (x | 0);
+        if (data[idx * 4 + 3] < 24) continue;
+        if (outerBg[idx] && detailMap[idx] < 0.14) continue;
 
         const rawTone = mapBright ? luma[idx] : 1 - luma[idx];
-        if (rawTone < 0.16 && detailMap[idx] < 0.18) return null;
+        if (rawTone < 0.16 && detailMap[idx] < 0.18) continue;
 
         const tone = Math.pow(rawTone, 1.32);
-        if (Math.random() > 0.2 + tone * 0.8) return null;
+        if (Math.random() > 0.24 + tone * 0.76) continue;
 
-        const spacing = maxSp - tone * (maxSp - minSp);
-        const r = Math.max(0.65, Math.min(2.35, dotBase * (0.1 + tone * 0.32)));
-        const alpha = (0.76 + tone * 0.2).toFixed(2);
-        return { spacing, r, c: `rgba(${inkRGB},${alpha})` };
-      },
-    });
+        const r = Math.max(0.65, Math.min(step * 0.45, step * (0.11 + tone * 0.34)));
+        toneDots.push({
+          x,
+          y,
+          r,
+          c: `rgba(${inkRGB},0.9)`,
+        });
+      }
+    }
+    const chainedTone = chainDotsIntoPaths(toneDots, width, height, Math.max(14, step * 2.2));
 
-    const chainedTone = chainDotsIntoPaths(toneDots, width, height, Math.max(14, minSp * 3));
     return detailDots.concat(chainedTone);
   }
 
@@ -1592,20 +1404,6 @@
     state.customInkHex = customInkInput.value;
     setActiveInkPreset("custom");
     if (state.sourceImage && state.style !== "color") scheduleRegenerate();
-  });
-
-  grainToggleBtn.addEventListener("click", () => {
-    state.paperGrain = !state.paperGrain;
-    grainToggleBtn.classList.toggle("active", state.paperGrain);
-    grainToggleBtn.setAttribute("aria-pressed", String(state.paperGrain));
-    if (state.sourceImage) generateAndStart();
-  });
-
-  opticalToggleBtn.addEventListener("click", () => {
-    state.opticalColor = !state.opticalColor;
-    opticalToggleBtn.classList.toggle("active", state.opticalColor);
-    opticalToggleBtn.setAttribute("aria-pressed", String(state.opticalColor));
-    if (state.sourceImage && state.style === "color") generateAndStart();
   });
 
   invertToggleBtn.addEventListener("click", () => {

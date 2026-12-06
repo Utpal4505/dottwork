@@ -4,10 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dotwork — Pointillism &amp; Stipple Canvas Studio</title>
+  <link rel="icon" href="favicon.ico" sizes="any" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="studio-shell" id="studioShell">
+  <div class="studio-shell" id="studioShell" data-mobile-tab="style">
     <aside class="control-rail mode-color" id="controlRail" aria-label="Drawing controls">
       <header class="brand-header">
         <div class="brand-identity">
@@ -20,21 +21,37 @@
           </div>
         </div>
 
-        <button
-          type="button"
-          id="themeToggleBtn"
-          class="icon-btn"
-          aria-label="Switch to light mode"
-          title="Toggle studio theme"
-        >
-          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" stroke-linecap="round" />
-          </svg>
-        </button>
+        <div class="header-actions">
+          <button
+            type="button"
+            id="helpTourBtn"
+            class="icon-btn"
+            aria-label="How Dotwork works (3-step guide)"
+            title="How it works (3-step guide)"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9.6 9.5a2.4 2.4 0 0 1 4.6.8c0 1.6-2.2 2-2.2 3.4" stroke-linecap="round" />
+              <circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            id="themeToggleBtn"
+            class="icon-btn"
+            aria-label="Switch to light mode"
+            title="Toggle studio theme"
+          >
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
       </header>
 
       <section class="panel-group upload-group">
@@ -62,7 +79,7 @@
         </div>
       </section>
 
-      <section class="panel-group">
+      <section class="panel-group style-section" id="styleSection">
         <div class="control-block">
           <span class="control-label">Dot style</span>
           <div class="segmented segmented-3" role="group" aria-label="Dot style">
@@ -91,8 +108,8 @@
           </div>
         </div>
 
-        <div class="artist-strip">
-          <div class="ink-palette mono-only" role="group" aria-label="Ink pigment">
+        <div class="artist-strip mono-only">
+          <div class="ink-palette" role="group" aria-label="Ink pigment">
             <button type="button" class="swatch-btn active" data-ink="auto" title="Graphite / Chalk (auto)" aria-label="Graphite or Chalk ink"></button>
             <button type="button" class="swatch-btn" data-ink="sepia" title="Sepia ink" aria-label="Sepia ink"></button>
             <button type="button" class="swatch-btn" data-ink="cobalt" title="Cobalt blue ink" aria-label="Cobalt blue ink"></button>
@@ -103,19 +120,8 @@
             </label>
           </div>
 
-          <span class="color-only strip-caption">Pigment finish</span>
-
           <div class="mini-toggles">
-            <button type="button" id="focusToggleBtn" class="chip-btn active" aria-pressed="true" title="Sharpen focal subject and soften peripheral clutter">
-              Focus
-            </button>
-            <button type="button" id="grainToggleBtn" class="chip-btn active" aria-pressed="true" title="Cotton paper grain texture">
-              Grain
-            </button>
-            <button type="button" id="opticalToggleBtn" class="chip-btn color-only active" aria-pressed="true" title="Seurat optical color mixing">
-              Optical
-            </button>
-            <button type="button" id="invertToggleBtn" class="chip-btn mono-only" aria-pressed="false" title="Invert shadow and highlight dot mapping">
+            <button type="button" id="invertToggleBtn" class="chip-btn" aria-pressed="false" title="Invert shadow and highlight dot mapping">
               Invert
             </button>
           </div>
@@ -156,7 +162,7 @@
         </div>
       </section>
 
-      <section class="panel-group actions-group">
+      <section class="panel-group actions-group" id="actionsSection">
         <div class="playback-row">
           <button type="button" id="togglePlayBtn" class="btn btn-primary" title="Play or pause (Space)" disabled>
             Pause
@@ -170,9 +176,12 @@
           <button type="button" id="finishBtn" class="btn btn-secondary" title="Render all remaining dots immediately" disabled>
             Finish
           </button>
+          <button type="button" id="quickPngBtn" class="btn btn-outline mobile-only-btn" title="Save PNG image" disabled>
+            PNG
+          </button>
         </div>
 
-        <div class="export-block">
+        <div class="export-block" id="exportBlock">
           <span class="control-label">Export artwork</span>
           <div class="btn-row-3">
             <button type="button" id="downloadBtn" class="btn btn-outline" title="Download high-DPI PNG image" disabled>
@@ -231,6 +240,9 @@
           <canvas id="artCanvas"></canvas>
           <canvas id="cursorCanvas" class="cursor-layer" aria-hidden="true"></canvas>
           <canvas id="peekCanvas" class="peek-layer" aria-hidden="true"></canvas>
+          <div class="canvas-progress-track" aria-hidden="true">
+            <div class="canvas-progress-fill" id="canvasProgressFill"></div>
+          </div>
 
           <div class="split-divider" id="splitDivider" aria-hidden="true">
             <div class="split-line"></div>
@@ -249,10 +261,12 @@
               <span></span><span></span><span></span>
               <span></span><span></span><span></span>
             </div>
-            <h2>Drop any image to paint it with dots</h2>
-            <p>
-              Dotwork samples your photo at full stage resolution and rebuilds every contour and shade using pure 2D canvas circles.
-            </p>
+            <h2>Turn any photo into dot art</h2>
+            <div class="empty-steps" aria-label="How it works">
+              <span><strong>1</strong> Upload photo</span>
+              <span><strong>2</strong> Pick dot style</span>
+              <span><strong>3</strong> Save PNG / SVG</span>
+            </div>
             <div class="empty-actions">
               <button type="button" id="emptyUploadBtn" class="btn btn-primary">Choose an image</button>
               <button type="button" id="emptySampleBtn" class="btn btn-secondary">Load sample</button>
@@ -269,7 +283,54 @@
         <button type="button" id="hudSvgBtn" class="hud-btn">SVG</button>
       </div>
     </main>
+
+    <nav class="mobile-tab-bar" id="mobileTabBar" aria-label="Studio sections">
+      <button type="button" class="mobile-tab active" data-mobile-tab="style">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="8" cy="9" r="2.2" />
+          <circle cx="15.5" cy="8.5" r="1.8" />
+          <circle cx="10.5" cy="15.5" r="2" />
+          <circle cx="16.5" cy="15" r="1.5" />
+        </svg>
+        <span>Style</span>
+      </button>
+      <button type="button" class="mobile-tab" data-mobile-tab="tune">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" />
+          <circle cx="9" cy="7" r="2" fill="currentColor" />
+          <circle cx="15" cy="12" r="2" fill="currentColor" />
+          <circle cx="11" cy="17" r="2" fill="currentColor" />
+        </svg>
+        <span>Tune</span>
+      </button>
+      <button type="button" class="mobile-tab" data-mobile-tab="export">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M12 4v11m0 0-4-4m4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" stroke-linecap="round" />
+        </svg>
+        <span>Export</span>
+      </button>
+    </nav>
   </div>
+
+  <div class="tour-backdrop" id="tourBackdrop" hidden></div>
+  <aside class="tour-card" id="tourCard" role="dialog" aria-modal="false" aria-labelledby="tourTitle" hidden>
+    <div class="tour-head">
+      <span class="tour-badge" id="tourStepBadge">Step 1 of 3</span>
+      <button type="button" class="tour-close" id="tourSkipBtn" aria-label="Close guide">Skip</button>
+    </div>
+    <h3 class="tour-title" id="tourTitle">1. Upload a photo</h3>
+    <p class="tour-body" id="tourBody">
+      Tap this box to pick any photo from your device, or tap Sample to try a built-in landscape right away.
+    </p>
+    <div class="tour-dots" aria-hidden="true">
+      <span class="active"></span><span></span><span></span>
+    </div>
+    <div class="tour-actions">
+      <button type="button" id="tourPrevBtn" class="btn btn-secondary" disabled>Back</button>
+      <button type="button" id="tourNextBtn" class="btn btn-primary">Next</button>
+    </div>
+  </aside>
 
   <script src="script.js"></script>
 </body>

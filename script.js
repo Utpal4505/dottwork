@@ -14,12 +14,17 @@
     crimson: { light: "153,38,34", dark: "255,122,112" },
   };
   const THEME_STORAGE_KEY = "dotwork-theme";
+  const TOUR_STORAGE_KEY = "dotwork-tour-v1";
 
   // DOM Elements
   const studioShell = document.getElementById("studioShell");
   const controlRail = document.getElementById("controlRail");
+  const helpTourBtn = document.getElementById("helpTourBtn");
   const themeToggleBtn = document.getElementById("themeToggleBtn");
   const dropZone = document.getElementById("dropZone");
+  const styleSection = document.getElementById("styleSection");
+  const actionsSection = document.getElementById("actionsSection");
+  const exportBlock = document.getElementById("exportBlock");
   const fileInput = document.getElementById("fileInput");
   const uploadTitle = document.getElementById("uploadTitle");
   const uploadHint = document.getElementById("uploadHint");
@@ -50,6 +55,7 @@
   const compareBtn = document.getElementById("compareBtn");
   const zoomBtn = document.getElementById("zoomBtn");
   const finishBtn = document.getElementById("finishBtn");
+  const quickPngBtn = document.getElementById("quickPngBtn");
   const downloadBtn = document.getElementById("downloadBtn");
   const downloadSvgBtn = document.getElementById("downloadSvgBtn");
   const recordVideoBtn = document.getElementById("recordVideoBtn");
@@ -58,6 +64,8 @@
   const dotCounter = document.getElementById("dotCounter");
   const progressBar = document.getElementById("progressBar");
   const progressFill = document.getElementById("progressFill");
+  const canvasProgressFill = document.getElementById("canvasProgressFill");
+  const mobileTabButtons = document.querySelectorAll("[data-mobile-tab]");
 
   const artboardStage = document.getElementById("artboardStage");
   const canvasViewport = document.getElementById("canvasViewport");
@@ -203,6 +211,7 @@
     togglePlayBtn.disabled = !enabled;
     compareBtn.disabled = !enabled;
     zoomBtn.disabled = !enabled;
+    quickPngBtn.disabled = !enabled;
     downloadBtn.disabled = !enabled;
     downloadSvgBtn.disabled = !enabled;
     recordVideoBtn.disabled = !enabled || typeof MediaRecorder === "undefined";
@@ -249,6 +258,7 @@
 
     dotCounter.textContent = `${drawn.toLocaleString()} / ${total.toLocaleString()}`;
     progressFill.style.width = `${pct}%`;
+    canvasProgressFill.style.width = `${pct}%`;
     progressBar.setAttribute("aria-valuenow", String(pct));
     hudProgress.textContent = `${pct}%`;
 
@@ -296,8 +306,16 @@
 
   function computeStageDimensions(srcWidth, srcHeight) {
     const viewRect = canvasViewport.getBoundingClientRect();
-    const availW = Math.max(320, Math.min(MAX_WORK_DIM, Math.floor(viewRect.width - 8)));
-    const availH = Math.max(260, Math.min(MAX_WORK_DIM, Math.floor(viewRect.height - 8)));
+    const isCompactMobile = window.innerWidth <= 900 && !state.isFocusMode;
+    const minW = isCompactMobile ? 200 : 320;
+    const minH = isCompactMobile ? 140 : 260;
+
+    const availW = Math.max(minW, Math.min(MAX_WORK_DIM, Math.floor(viewRect.width - 8)));
+    const maxMobileH = Math.floor(window.innerHeight * 0.41 - 56);
+    const rawAvailH = isCompactMobile
+      ? Math.min(viewRect.height - 4, maxMobileH)
+      : viewRect.height - 8;
+    const availH = Math.max(minH, Math.min(MAX_WORK_DIM, Math.floor(rawAvailH)));
 
     if (state.fitMode === "cover") {
       return { width: availW, height: availH };
@@ -305,8 +323,8 @@
 
     const scale = Math.min(availW / srcWidth, availH / srcHeight);
     return {
-      width: Math.max(160, Math.round(srcWidth * scale)),
-      height: Math.max(160, Math.round(srcHeight * scale)),
+      width: Math.max(120, Math.round(srcWidth * scale)),
+      height: Math.max(120, Math.round(srcHeight * scale)),
     };
   }
 
@@ -1458,7 +1476,24 @@
   compareBtn.addEventListener("click", toggleCompareMode);
   zoomBtn.addEventListener("click", cycleZoom);
 
+  function setMobileTab(tabName) {
+    if (!tabName) return;
+    studioShell.dataset.mobileTab = tabName;
+    mobileTabButtons.forEach((btn) => {
+      const active = btn.dataset.mobileTab === tabName;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+  }
+
+  mobileTabButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setMobileTab(btn.dataset.mobileTab);
+    });
+  });
+
   finishBtn.addEventListener("click", finishDrawingNow);
+  quickPngBtn.addEventListener("click", downloadArtwork);
   downloadBtn.addEventListener("click", downloadArtwork);
   hudDownloadBtn.addEventListener("click", downloadArtwork);
   downloadSvgBtn.addEventListener("click", downloadSVG);
@@ -1521,6 +1556,11 @@
     const tag = e.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA") return;
 
+    if (e.key === "Escape" && !tourCard.hidden) {
+      closeTour(true);
+      return;
+    }
+
     if (e.key === " " && tag !== "BUTTON") {
       if (state.sourceImage) {
         e.preventDefault();
@@ -1546,9 +1586,177 @@
     if (e.key === "o" || e.key === "O") hidePeek();
   });
 
+  // 3-Step Box-by-Box Guided Hint Tour
+  const tourBackdrop = document.getElementById("tourBackdrop");
+  const tourCard = document.getElementById("tourCard");
+  const tourStepBadge = document.getElementById("tourStepBadge");
+  const tourTitle = document.getElementById("tourTitle");
+  const tourBody = document.getElementById("tourBody");
+  const tourPrevBtn = document.getElementById("tourPrevBtn");
+  const tourNextBtn = document.getElementById("tourNextBtn");
+  const tourSkipBtn = document.getElementById("tourSkipBtn");
+  const tourDotEls = tourCard.querySelectorAll(".tour-dots span");
+
+  const TOUR_STEPS = [
+    {
+      target: () => dropZone,
+      mobileTab: "style",
+      title: "1. Upload any photo",
+      body: "Tap this box to pick an image from your device (or drag & drop). Want a quick preview? Tap Sample.",
+    },
+    {
+      target: () => styleSection,
+      mobileTab: "style",
+      title: "2. Choose your dot style",
+      body: "Pick Color for painted dots, Sketch for clean outlines, or Stipple for shaded ink dots. Adjust Paper or Framing below.",
+    },
+    {
+      target: () => (window.innerWidth <= 900 ? exportBlock : actionsSection),
+      mobileTab: "export",
+      title: "3. Watch, compare & save",
+      body: "Dotwork draws your photo dot-by-dot on the canvas. Use Split or Zoom above the artboard, then export PNG, SVG, or WebM.",
+    },
+  ];
+
+  let activeTourIndex = 0;
+  let activeTourTarget = null;
+
+  function clearTourHighlight() {
+    if (activeTourTarget) {
+      activeTourTarget.classList.remove("tour-highlight");
+      activeTourTarget = null;
+    }
+  }
+
+  function positionTourCard() {
+    if (tourCard.hidden || !activeTourTarget) return;
+
+    const rect = activeTourTarget.getBoundingClientRect();
+    const cardW = tourCard.offsetWidth || 288;
+    const cardH = tourCard.offsetHeight || 180;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const margin = 12;
+
+    let left = margin;
+    let top = margin;
+
+    if (vw > 900) {
+      // Desktop: anchor cleanly right beside the highlighted sidebar box
+      left = Math.min(vw - cardW - margin, rect.right + 14);
+      top = Math.min(vh - cardH - margin, Math.max(margin, rect.top));
+    } else {
+      // Mobile: place right below (or above if near bottom tab bar) the highlighted box
+      const safeBottom = vh - 66;
+      left = Math.max(margin, Math.min(vw - cardW - margin, (vw - cardW) * 0.5));
+      if (rect.bottom + cardH + 16 <= safeBottom) {
+        top = rect.bottom + 10;
+      } else {
+        top = Math.max(margin, Math.min(safeBottom - cardH, rect.top - cardH - 10));
+      }
+    }
+
+    tourCard.style.left = `${Math.round(left)}px`;
+    tourCard.style.top = `${Math.round(top)}px`;
+  }
+
+  function renderTourStep(index) {
+    activeTourIndex = Math.max(0, Math.min(TOUR_STEPS.length - 1, index));
+    const step = TOUR_STEPS[activeTourIndex];
+
+    if (window.innerWidth <= 900 && step.mobileTab) {
+      setMobileTab(step.mobileTab);
+    }
+
+    clearTourHighlight();
+    activeTourTarget = typeof step.target === "function" ? step.target() : step.target;
+    activeTourTarget.classList.add("tour-highlight");
+
+    tourStepBadge.textContent = `Step ${activeTourIndex + 1} of ${TOUR_STEPS.length}`;
+    tourTitle.textContent = step.title;
+    tourBody.textContent = step.body;
+    tourPrevBtn.disabled = activeTourIndex === 0;
+    tourNextBtn.textContent = activeTourIndex === TOUR_STEPS.length - 1 ? "Got it" : "Next";
+
+    tourDotEls.forEach((dot, idx) => dot.classList.toggle("active", idx === activeTourIndex));
+
+    tourBackdrop.hidden = false;
+    tourCard.hidden = false;
+
+    if (window.innerWidth <= 900) {
+      activeTourTarget.scrollIntoView({ behavior: "auto", block: "nearest" });
+      requestAnimationFrame(positionTourCard);
+      setTimeout(positionTourCard, 120);
+    } else {
+      activeTourTarget.scrollIntoView({ block: "nearest" });
+      requestAnimationFrame(positionTourCard);
+    }
+  }
+
+  function startTour(stepIndex = 0) {
+    if (state.isFocusMode) toggleFocusMode();
+    renderTourStep(stepIndex);
+  }
+
+  function closeTour(remember = true) {
+    clearTourHighlight();
+    tourBackdrop.hidden = true;
+    tourCard.hidden = true;
+    if (remember) {
+      try {
+        localStorage.setItem(TOUR_STORAGE_KEY, "1");
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+  }
+
+  helpTourBtn.addEventListener("click", () => {
+    if (!tourCard.hidden) {
+      closeTour(true);
+    } else {
+      startTour(0);
+    }
+  });
+
+  tourPrevBtn.addEventListener("click", () => {
+    if (activeTourIndex > 0) renderTourStep(activeTourIndex - 1);
+  });
+
+  tourNextBtn.addEventListener("click", () => {
+    if (activeTourIndex < TOUR_STEPS.length - 1) {
+      renderTourStep(activeTourIndex + 1);
+    } else {
+      closeTour(true);
+    }
+  });
+
+  tourSkipBtn.addEventListener("click", () => closeTour(true));
+  tourBackdrop.addEventListener("click", () => closeTour(true));
+
+  let lastWindowWidth = window.innerWidth;
+  window.addEventListener("resize", () => {
+    positionTourCard();
+    if (state.sourceImage && Math.abs(window.innerWidth - lastWindowWidth) > 40) {
+      lastWindowWidth = window.innerWidth;
+      scheduleRegenerate();
+    }
+  });
+
   initTheme();
   syncModeUI();
   canvasFrame.classList.add("is-empty");
   updateSliderOutputs();
   updateProgressUI();
+
+  // Auto-show 3-step guide on first visit so non-tech users know how it works immediately
+  let tourSeen = false;
+  try {
+    tourSeen = localStorage.getItem(TOUR_STORAGE_KEY) === "1";
+  } catch {
+    tourSeen = false;
+  }
+  if (!tourSeen) {
+    setTimeout(() => startTour(0), 280);
+  }
 })();

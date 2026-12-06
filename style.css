@@ -149,6 +149,13 @@ body {
   color: var(--muted);
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .icon-btn {
   appearance: none;
   width: 32px;
@@ -506,6 +513,11 @@ input[type="range"] {
   gap: 6px;
 }
 
+.mobile-only-btn,
+.mobile-tab-bar {
+  display: none;
+}
+
 .export-block {
   display: flex;
   flex-direction: column;
@@ -662,7 +674,7 @@ input[type="range"] {
 /* Centered Floating Stage Dock */
 .stage-dock {
   position: absolute;
-  top: 12px;
+  top: 10px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 12;
@@ -670,11 +682,13 @@ input[type="range"] {
   align-items: center;
   gap: 4px;
   padding: 4px 6px;
+  max-width: calc(100% - 20px);
   border-radius: 999px;
   background: var(--hud-bg);
   backdrop-filter: blur(12px);
   border: 1px solid var(--hud-border);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  white-space: nowrap;
 }
 
 .dock-badge {
@@ -683,12 +697,15 @@ input[type="range"] {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
   padding: 3px 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .dock-sep {
   width: 1px;
   height: 16px;
   background: var(--border-subtle);
+  flex-shrink: 0;
 }
 
 .dock-btn {
@@ -704,6 +721,8 @@ input[type="range"] {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
@@ -792,6 +811,24 @@ input[type="range"] {
   opacity: 1;
   transition: none;
   clip-path: inset(0 calc(100% - var(--split, 50%)) 0 0);
+}
+
+.canvas-progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(128, 134, 145, 0.22);
+  pointer-events: none;
+  z-index: 7;
+}
+
+.canvas-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.12s linear;
 }
 
 /* Split-Screen Divider */
@@ -988,27 +1025,359 @@ input[type="range"] {
 .empty-actions {
   display: flex;
   gap: 10px;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
-/* Responsive */
+.empty-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.empty-steps span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(128, 134, 145, 0.12);
+}
+
+.empty-steps strong {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 0.68rem;
+  display: grid;
+  place-items: center;
+}
+
+/* 3-Step Box-by-Box Guided Hint */
+.tour-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 10, 14, 0.56);
+  z-index: 40;
+}
+
+.tour-highlight {
+  position: relative;
+  z-index: 45 !important;
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px var(--accent-soft);
+  background: var(--bg-panel);
+}
+
+.upload-box.tour-highlight {
+  background: var(--surface);
+}
+
+.tour-card {
+  position: fixed;
+  z-index: 50;
+  width: min(292px, calc(100vw - 24px));
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 13px 14px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tour-card[hidden],
+.tour-backdrop[hidden] {
+  display: none !important;
+}
+
+.tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tour-badge {
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.tour-close {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.tour-close:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+
+.tour-title {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.tour-body {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.tour-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tour-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border-subtle);
+}
+
+.tour-dots span.active {
+  width: 16px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.tour-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+/* Responsive Mobile Studio Layout */
 @media (max-width: 900px) {
-  .studio-shell {
-    grid-template-columns: 1fr;
-    height: auto;
-    overflow: visible;
+  .tour-highlight {
+    scroll-margin-top: 12px;
   }
 
-  .control-rail {
-    height: auto;
-    overflow: visible;
-    border-right: 0;
+  .studio-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg-panel);
+  }
+
+  /* Flatten rail & action wrapper so pinned canvas + quick bar + active tab flow cleanly */
+  .control-rail,
+  .actions-group {
+    display: contents;
+  }
+
+  .brand-header {
+    order: 0;
+    flex-shrink: 0;
+    background: var(--bg-panel);
+    padding: 8px 12px;
     border-bottom: 1px solid var(--border-subtle);
   }
 
+  .studio-shell.focus-mode .brand-header,
+  .studio-shell.focus-mode .playback-row,
+  .studio-shell.focus-mode .upload-group,
+  .studio-shell.focus-mode .style-section,
+  .studio-shell.focus-mode .sliders-group,
+  .studio-shell.focus-mode .export-block,
+  .studio-shell.focus-mode .status-card,
+  .studio-shell.focus-mode .mobile-tab-bar {
+    display: none !important;
+  }
+
   .artboard-stage {
-    height: 74vh;
-    min-height: 440px;
+    order: 1;
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 168px;
+    max-height: 41dvh;
+    padding: 42px 10px 10px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .studio-shell.focus-mode .artboard-stage {
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    max-height: none;
+    z-index: 35;
+    padding: 48px 10px 56px;
+  }
+
+  .stage-dock {
+    top: 7px;
+    padding: 3px 5px;
+    gap: 2px;
+  }
+
+  .dock-badge {
+    font-size: 0.67rem;
+    padding: 2px 6px;
+  }
+
+  .dock-btn {
+    font-size: 0.69rem;
+    padding: 3.5px 7px;
+  }
+
+  .canvas-frame.is-empty {
+    width: 100%;
+    height: 100%;
+    min-height: 140px;
+  }
+
+  .empty-overlay {
+    padding: 12px 14px;
+    gap: 7px;
+  }
+
+  .empty-overlay h2 {
+    font-size: 1rem;
+  }
+
+  .empty-dots {
+    display: none;
+  }
+
+  /* Always-reachable 1-row quick bar directly under canvas */
+  .playback-row {
+    order: 2;
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: 1fr 36px 68px 56px;
+    gap: 6px;
+    padding: 8px 12px 4px;
+    background: var(--bg-panel);
+  }
+
+  .mobile-only-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .upload-group {
+    order: 3;
+    flex-shrink: 0;
+    border-top: 0;
+    padding: 4px 12px 8px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .upload-box {
+    padding: 7px 10px;
+  }
+
+  /* Show ONLY the active mobile tab panel */
+  .style-section,
+  .sliders-group,
+  .export-block,
+  .status-card {
+    display: none;
+  }
+
+  .studio-shell[data-mobile-tab="style"] .style-section {
+    display: flex;
+    order: 4;
+    flex: 0 1 auto;
+    overflow-y: auto;
+    border-top: 0;
+    padding: 10px 12px;
+  }
+
+  .studio-shell[data-mobile-tab="tune"] .sliders-group {
+    display: flex;
+    order: 4;
+    flex: 0 1 auto;
+    overflow-y: auto;
+    border-top: 0;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .studio-shell[data-mobile-tab="export"] .export-block {
+    display: flex;
+    order: 4;
+    flex-shrink: 0;
+    padding: 10px 12px 6px;
+  }
+
+  .studio-shell[data-mobile-tab="export"] .status-card {
+    display: flex;
+    order: 5;
+    flex-shrink: 0;
+    margin: 2px 12px 10px;
+    padding: 8px 10px;
+  }
+
+  /* Sticky Bottom 3-Tab Navigation Bar */
+  .mobile-tab-bar {
+    order: 10;
+    margin-top: auto;
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .mobile-tab {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 6px 4px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .mobile-tab svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .mobile-tab.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .btn,
+  .seg-btn {
+    min-height: 36px;
   }
 }
 

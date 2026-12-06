@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dotwork — Pointillism &amp; Stipple Canvas Studio</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="studio-shell" id="studioShell">
+    <aside class="control-rail mode-color" id="controlRail" aria-label="Drawing controls">
+      <header class="brand-header">
+        <div class="brand-identity">
+          <div class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div>
+            <h1>Dotwork</h1>
+            <p class="brand-subtitle">2D dot canvas studio</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          id="themeToggleBtn"
+          class="icon-btn"
+          aria-label="Switch to light mode"
+          title="Toggle studio theme"
+        >
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" stroke-linecap="round" />
+          </svg>
+        </button>
+      </header>
+
+      <section class="panel-group upload-group">
+        <div
+          id="dropZone"
+          class="upload-box"
+          tabindex="0"
+          role="button"
+          aria-label="Upload an image by clicking or dragging a file here"
+        >
+          <input type="file" id="fileInput" accept="image/*" hidden />
+          <div class="upload-icon-wrap" aria-hidden="true">
+            <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 16V4m0 0-4 4m4-4 4 4" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M4 16.5v1.5A2 2 0 0 0 6 20h12a2 2 0 0 0 2-2v-1.5" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div class="upload-meta">
+            <span class="upload-title" id="uploadTitle">Drop an image or browse</span>
+            <span class="upload-hint" id="uploadHint">PNG, JPG, WebP</span>
+          </div>
+          <button type="button" id="sampleBtn" class="sample-pill" title="Load built-in sample artwork">
+            Sample
+          </button>
+        </div>
+      </section>
+
+      <section class="panel-group">
+        <div class="control-block">
+          <span class="control-label">Dot style</span>
+          <div class="segmented segmented-3" role="group" aria-label="Dot style">
+            <button type="button" class="seg-btn active" data-style="color">Color</button>
+            <button type="button" class="seg-btn" data-style="sketch">Sketch</button>
+            <button type="button" class="seg-btn" data-style="stipple">Stipple</button>
+          </div>
+          <p class="mode-hint" id="styleHint">Adaptive quadtree pointillism with optical color mix</p>
+        </div>
+
+        <div class="control-row-2">
+          <div class="control-block">
+            <span class="control-label">Paper</span>
+            <div class="segmented" role="group" aria-label="Paper surface">
+              <button type="button" class="seg-btn active" data-paper="light">Light</button>
+              <button type="button" class="seg-btn" data-paper="dark">Dark</button>
+            </div>
+          </div>
+
+          <div class="control-block">
+            <span class="control-label">Framing</span>
+            <div class="segmented" role="group" aria-label="Canvas framing">
+              <button type="button" class="seg-btn active" data-fit="contain">Fit</button>
+              <button type="button" class="seg-btn" data-fit="cover">Fill</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="artist-strip">
+          <div class="ink-palette mono-only" role="group" aria-label="Ink pigment">
+            <button type="button" class="swatch-btn active" data-ink="auto" title="Graphite / Chalk (auto)" aria-label="Graphite or Chalk ink"></button>
+            <button type="button" class="swatch-btn" data-ink="sepia" title="Sepia ink" aria-label="Sepia ink"></button>
+            <button type="button" class="swatch-btn" data-ink="cobalt" title="Cobalt blue ink" aria-label="Cobalt blue ink"></button>
+            <button type="button" class="swatch-btn" data-ink="crimson" title="Sanguine crimson ink" aria-label="Sanguine crimson ink"></button>
+            <label class="swatch-custom" title="Custom ink color" aria-label="Pick custom ink color">
+              <input type="color" id="customInkInput" value="#38bdf8" />
+              <span class="swatch-custom-ring"></span>
+            </label>
+          </div>
+
+          <span class="color-only strip-caption">Pigment finish</span>
+
+          <div class="mini-toggles">
+            <button type="button" id="grainToggleBtn" class="chip-btn active" aria-pressed="true" title="Cotton paper grain texture">
+              Grain
+            </button>
+            <button type="button" id="opticalToggleBtn" class="chip-btn color-only active" aria-pressed="true" title="Seurat optical color mixing">
+              Optical
+            </button>
+            <button type="button" id="invertToggleBtn" class="chip-btn mono-only" aria-pressed="false" title="Invert shadow and highlight dot mapping">
+              Invert
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-group sliders-group">
+        <div class="slider-block">
+          <div class="slider-head">
+            <label for="speedSlider">Drawing speed</label>
+            <output id="speedValue" for="speedSlider">65</output>
+          </div>
+          <input type="range" id="speedSlider" min="1" max="100" value="65" />
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-head">
+            <label for="sizeSlider">Dot size</label>
+            <output id="sizeValue" for="sizeSlider">4 px</output>
+          </div>
+          <input type="range" id="sizeSlider" min="1" max="12" value="4" />
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-head">
+            <label for="densitySlider">Detail density</label>
+            <output id="densityValue" for="densitySlider">Medium</output>
+          </div>
+          <input type="range" id="densitySlider" min="1" max="5" value="3" />
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-head">
+            <label for="claritySlider">Clarity &amp; contrast</label>
+            <output id="clarityValue" for="claritySlider">45</output>
+          </div>
+          <input type="range" id="claritySlider" min="0" max="100" value="45" />
+        </div>
+      </section>
+
+      <section class="panel-group actions-group">
+        <div class="playback-row">
+          <button type="button" id="togglePlayBtn" class="btn btn-primary" title="Play or pause (Space)" disabled>
+            Pause
+          </button>
+          <button type="button" id="restartBtn" class="btn btn-secondary btn-icon-sq" title="Restart from dot 0" aria-label="Restart drawing" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M3 3v5h5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <button type="button" id="finishBtn" class="btn btn-secondary" title="Render all remaining dots immediately" disabled>
+            Finish
+          </button>
+        </div>
+
+        <div class="export-block">
+          <span class="control-label">Export artwork</span>
+          <div class="btn-row-3">
+            <button type="button" id="downloadBtn" class="btn btn-outline" title="Download high-DPI PNG image" disabled>
+              PNG
+            </button>
+            <button type="button" id="downloadSvgBtn" class="btn btn-outline" title="Download scalable SVG vector circles" disabled>
+              SVG
+            </button>
+            <button type="button" id="recordVideoBtn" class="btn btn-outline" title="Record drawing timelapse as WebM video" disabled>
+              WebM
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="status-card" aria-live="polite">
+        <div class="status-row">
+          <span id="statusText">Waiting for an image</span>
+          <span id="dotCounter" class="mono-num">0 / 0</span>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </footer>
+    </aside>
+
+    <main class="artboard-stage" id="artboardStage">
+      <div class="stage-dock" id="stageDock">
+        <span class="dock-badge" id="canvasSizeBadge">Ready</span>
+        <span class="dock-sep" aria-hidden="true"></span>
+        <button type="button" id="compareBtn" class="dock-btn" aria-pressed="false" title="Draggable split comparison (C)" disabled>
+          Split
+        </button>
+        <button type="button" id="zoomBtn" class="dock-btn" title="Zoom to inspect dots (Z)" disabled>
+          1×
+        </button>
+        <button
+          type="button"
+          id="focusModeBtn"
+          class="dock-btn"
+          title="Full-screen canvas (F)"
+          aria-label="Toggle full-screen canvas view"
+        >
+          <svg class="icon-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <svg class="icon-compress" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span id="focusModeLabel">Full</span>
+        </button>
+      </div>
+
+      <div class="canvas-viewport" id="canvasViewport">
+        <div class="canvas-frame" id="canvasFrame">
+          <canvas id="artCanvas"></canvas>
+          <canvas id="cursorCanvas" class="cursor-layer" aria-hidden="true"></canvas>
+          <canvas id="peekCanvas" class="peek-layer" aria-hidden="true"></canvas>
+
+          <div class="split-divider" id="splitDivider" aria-hidden="true">
+            <div class="split-line"></div>
+            <div class="split-handle" role="slider" aria-label="Split comparison position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="m9 18-6-6 6-6m6 12 6-6-6-6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </div>
+            <span class="split-tag split-tag-left">Original</span>
+            <span class="split-tag split-tag-right">Dotwork</span>
+          </div>
+
+          <div class="empty-overlay" id="emptyOverlay">
+            <div class="empty-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+            </div>
+            <h2>Drop any image to paint it with dots</h2>
+            <p>
+              Dotwork samples your photo at full stage resolution and rebuilds every contour and shade using pure 2D canvas circles.
+            </p>
+            <div class="empty-actions">
+              <button type="button" id="emptyUploadBtn" class="btn btn-primary">Choose an image</button>
+              <button type="button" id="emptySampleBtn" class="btn btn-secondary">Load sample</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="floating-hud" id="floatingHud" aria-hidden="true">
+        <button type="button" id="hudPlayBtn" class="hud-btn">Pause</button>
+        <button type="button" id="hudRestartBtn" class="hud-btn">Restart</button>
+        <span class="hud-progress" id="hudProgress">0%</span>
+        <button type="button" id="hudDownloadBtn" class="hud-btn hud-accent">PNG</button>
+        <button type="button" id="hudSvgBtn" class="hud-btn">SVG</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
